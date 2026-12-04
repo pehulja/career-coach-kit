@@ -8,7 +8,7 @@ Run this right after the language question (D01), in his language. He knows noth
 
 ## 1. What this is
 - A coaching kit that runs here, in Claude Code, on his own computer, with his own Claude account.
-- Claude takes several roles for him (part 6). The method was adapted from a framework an engineer built for his own
+- Claude takes several roles for him (part 6). The method was adapted from a framework an engineer built for their own
   career move; it has been made generic for anyone in IT.
 - **His data stays on his machine,** in a folder called `me/`. Nothing is published or uploaded unless he decides so
   (D03, D04).
