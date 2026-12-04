@@ -1,7 +1,22 @@
 # Phase: setup
 
-Read with `00-overview.md`. You are starting from an empty clone: only README, START-PROMPT, CHANGELOG and `design/`
-exist. Talk to him in his language from the first question on.
+Read with `00-overview.md`. You are starting from an empty clone: only README, START-PROMPT, CHANGELOG, `.gitignore`
+and `design/` exist. Talk to him in his language from the first question on.
+
+**Order of setup** (the sections below follow it):
+1. language (D01, D02), held in the conversation until `me/` exists;
+2. orientation;
+3. prerequisites (if an install needs a terminal restart, he re-pastes START-PROMPT; the language question comes
+   again, which is cheap);
+4. create `me/`, `settings.json`, `decisions.md` (record D01, D02);
+5. backup (D04), pages (D03), models (D05), each written the moment he decides;
+6. `CLAUDE.md`, `kit/paths.py`, `kit/track/where.py`, the hook, `/next`, `/update-kit`;
+7. self-test;
+8. restart (`/exit`, then `claude`) so the new hook and skills load; verify;
+9. checkpoint, then mark the phase done.
+
+**Resume rule:** if `me/settings.json` already exists when setup starts, read it and continue from `phase.step`.
+Do not start over.
 
 ## Phase briefing
 Tell him, in about 6 lines and in plain words:
@@ -24,11 +39,12 @@ terminal and tells you when it's done.
 
 | Check | Command | Fix — Windows (PowerShell) | Fix — macOS (Terminal) |
 |---|---|---|---|
-| Claude plan | ask him | Pro or higher is required (the free plan has no Claude Code) | same |
+| Claude plan | ask once (it is also the context for D05); values `pro`, `max5`, `max20`, `team`, `enterprise`, `other` | Pro or higher is required (the free plan has no Claude Code) | same |
 | Git | `git --version` | install Git for Windows (git-scm.com), then reopen the terminal and Claude Code | `xcode-select --install` or `brew install git` |
 | uv | `uv --version` | `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 \| iex"`, then reopen the terminal | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | Python (through uv) | `uv run --python 3.12 python --version` | uv downloads Python itself; nothing to install | same |
-| Network to the job sites | `uv run --with requests python -c "import requests;print(requests.get('https://djinni.co').status_code)"` | check VPN or proxy | same |
+| Git identity | `git config user.name` and `git config user.email` | `git config --global user.name "<name>"` and the same for `user.email` | same |
+| Network to the job sites | a short `uv run --with requests python -c …` that GETs `https://djinni.co/jobs/` and `https://jobs.dou.ua/vacancies/` with a browser User-Agent; pass = HTTP 200 for both | check VPN, proxy or firewall; retry later | same |
 
 - Never install Python by hand and never use a system `python`: every script runs as `uv run …`.
 - Without Git Bash on Windows, Claude Code uses PowerShell. Keep every command you give him valid in both shells
@@ -48,15 +64,16 @@ no more questions.
 
 ## Settings and decisions
 - Create `me/settings.json` with every key from `ref/schemas-me.md`: `phase.current = "setup"`, `phase.done = []`,
-  `phase.step = "settings"`, and `design_version` read from the top `## x.y.z` entry of `CHANGELOG.md`.
+  `phase.step = "settings"`, `design_version` from the top `## x.y.z` entry of `CHANGELOG.md`, and `null` for
+  every value not decided yet (never a guessed value).
 - Create `me/decisions.md` and record D01 and D02 in the entry format from `ref/schemas-me.md`.
 - From now on, every decision goes into `decisions.md` the moment he makes it, and `settings.json` mirrors the values
   scripts need.
 
 ## Create me/
 1. `me/` holds all his data. It is a **separate git repo** inside the kit folder; the delivered `.gitignore` already
-   excludes it from the outer repo. Create the folders from `00-overview.md` → Kit layout, then run `git init` inside
-   `me/` and make the first commit ("Start my career kit").
+   excludes it from the outer repo. Create the folders from `00-overview.md` → Kit layout, write `me/.gitignore`
+   (`market/data/raw/`, `*.tmp`), then run `git init` inside `me/` and make the first commit ("Start my career kit").
 2. In the outer repo, create the local branch for built files: `git switch -c my-kit`. All built files are committed
    there.
 3. **D04 — backup.**
@@ -85,8 +102,11 @@ To open a local page: `start <file>` on Windows, `open <file>` on macOS.
   - `default = sonnet`, `extraction = haiku`, `heavy = opus` (for hard build and design sessions only);
   - suits Max.
 - **Quality:**
-  - `extraction = sonnet` as well;
+  - `default = sonnet`, `extraction = sonnet`, `heavy = opus`;
   - more accurate extraction, and it uses noticeably more of his plan.
+
+The market phase asks D08 (extraction model) again with the real posting count in front of him; it starts from the
+value chosen here.
 
 Explain that `/model` switches the session model and `/usage` shows what is left. Record D05; agents created later get
 their `model:` field from these values.
@@ -110,6 +130,8 @@ Write `CLAUDE.md` at the repo root, under 60 lines, in English (it is for you). 
 - **Usage:** a fresh session per day or phase; `/usage` after each phase; agents never spawn agents.
 
 ## The /next router
+Also build `.claude/skills/update-kit/SKILL.md`: a thin skill that follows `design/07-update.md` when run.
+
 Build `.claude/skills/next/SKILL.md` (frontmatter: `description`, and `argument-hint: "[status | reopen Dxx]"`).
 Behaviour:
 1. Read `me/settings.json`.
@@ -133,8 +155,10 @@ Behaviour:
 11. Say what comes next and suggest starting it in a fresh session.
 
 ## SessionStart hook
-- Build `kit/track/where.py`. With `uv run kit/track/where.py`, it prints the "where you are" map from
-  `me/settings.json` in at most 15 lines; it prints nothing when `me/settings.json` is missing.
+- Build `kit/paths.py` and `kit/track/where.py`. `uv run python -m kit.track.where` prints a compact English map from
+  `me/settings.json` in at most 8 lines, using ASCII marks: phases as `[x]` done, `[>]` current, `[ ]` next; then
+  `phase.step`. It prints nothing when `me/settings.json` is missing. `/next` shows the full map in his language,
+  adding "expected from you" and "next decision" from the phase file.
 - Register it in `.claude/settings.json` in **exec form**: `command` plus `args`, with no shell.
 - Add a starting permission allowlist so routine commands don't prompt him each time. He can see and change it.
 
@@ -142,7 +166,7 @@ Behaviour:
 {
   "hooks": {
     "SessionStart": [
-      {"hooks": [{"type": "command", "command": "uv", "args": ["run", "--quiet", "kit/track/where.py"], "timeout": 30}]}
+      {"hooks": [{"type": "command", "command": "uv", "args": ["run", "--quiet", "python", "-m", "kit.track.where"], "timeout": 30}]}
     ]
   },
   "permissions": {
@@ -158,14 +182,15 @@ Behaviour:
 ## Self-test
 Run all of these and show him a short pass/fail list:
 1. `me/settings.json` parses and has every key from `ref/schemas-me.md`.
-2. `me/` is a git repo with one commit; `git check-ignore me` in the outer repo confirms that `me/` is ignored.
+2. `me/` is a git repo with at least one commit; `git check-ignore me` in the outer repo confirms that `me/` is ignored.
 3. The outer repo is on branch `my-kit`.
-4. `uv run kit/track/where.py` prints the map in ≤ 15 lines; `uv run pytest` passes. Tests cover: the map with
+4. `uv run python -m kit.track.where` prints the map in ≤ 8 lines; `uv run pytest` passes. Tests cover: the map with
    `KIT_ME_DIR` pointing at a temporary folder, and no output when settings are missing.
-5. `/next status` shows the same map.
-6. `decisions.md` has D01–D05.
+5. `decisions.md` has D01–D05.
+6. **After the restart** (`/exit`, then `claude`): the hook's map appears at session start, and `/next status`
+   works. If the hook shows nothing, check `.claude/settings.json` and the command with him.
 
 ## Done test
-- The self-test passes.
+- The self-test passes, including step 6 after the restart.
 - `phase.done` contains `setup`, and `phase.step = "done"`.
 - He answered the checkpoint "Ready to start the intake?". If yes, suggest a fresh session, then `/next`.

@@ -6,8 +6,8 @@ Read with `00-overview.md`.
 - `.claude/skills/options/SKILL.md` (`argument-hint: "[run | simulate <role>]"`).
 - `kit/market/fit.py` with `pytest` tests. It computes strict coverage and the simulation from `me/profile/skills.json`
   and the market database.
-  - **Names:** map his skill names to taxonomy canonicals through `me/market/taxonomy.json` and keep the mapping in
-    `me/career/skill-map.json`, so he can correct it.
+  - **Names:** each skill in `skills.json` with a `canonical` uses it. The rest are mapped in
+    `me/career/skill-map.json`, `{"<his skill name>": ["<canonical>", ...]}`, which you propose and he corrects.
   - **Output:** compact tables only.
 
 ## Phase briefing
@@ -54,9 +54,18 @@ For each candidate position write one block in `options.md`:
 
 ## Fit: strict coverage
 - Per segment, coverage is the share of postings in which **every** must-skill has his rating ≥ 2.
+- **Matching rules** (`fit.py`):
+  - his rating for a canonical is the highest rating among his skills mapped to it;
+  - a canonical he never rated counts as 0;
+  - an `evidenced: false` rating ≥ 2 counts as 1, and the table shows how many postings that decided;
+  - an OR-entry (`"Selenium|Playwright"`) is met by either;
+  - an unknown lower-case must-skill counts as missing unless `skill-map.json` maps one of his skills to it;
+  - ratings are used as stored (recency was applied at the intake).
 - Also show:
   - "one gap away": the share missing exactly one must-skill, with the most common single blockers;
-  - seniority fit: `years_required` against his years in the relevant work.
+  - seniority fit: `years_required` against `skills.json` → `experience_years`. Use `automation` years for
+    automation, SDET and performance roles, `manual` years for manual roles, `lead` years for lead and manager roles,
+    and `qa` years otherwise.
 - Report strict numbers only. Never average across skills. Never compare segments with n < 30.
 
 ## Gaps and hours
@@ -71,7 +80,9 @@ For each candidate position write one block in `options.md`:
 - Never use Djinni's tier estimate.
 
 ## Simulation
-For his 2–4 strongest candidate positions, show coverage as gaps close in order of frequency:
+For his 2–4 strongest candidate positions, show coverage as gaps close. The order is **greedy**: at each step, add
+the missing skill (set to level 2) that raises strict coverage most; ties go to the more frequent must-skill. "≤ 3
+gaps" in the horizons means the first three steps of this order.
 ```
 Segment: qa_automation · middle (n = 142)
   now                         18%
@@ -125,13 +136,15 @@ Write `me/career/decision.md`:
 ```markdown
 # Career decision · 2027-01-20
 - Target: QA automation, middle (3–6 months) — coverage now 18% → 52% after 3 gaps (n = 142)
+- Blockers to close: API automation, CI/CD, Docker
 - Fallback: manual QA, middle (now) — coverage 41% (n = 96)
 - Job-search timing (D11): <his choice> — why: "<his words>"
 - Modern skills for the plan (D18): <list with evidence labels>
 - Involvement changes (D15): <none / what changed>
 - Revisit: at the first quarterly refresh, or earlier if the weekly lights stay red
 ```
-Mirror D10, D11 and D18 (and any D15 change) into `me/decisions.md`.
+List the blockers by name in `decision.md` (the greedy steps for the target). Mirror D10, D11 and D18 (and any D15
+change) into `me/decisions.md`.
 
 ## Checkpoint
 Ask: **"Which target and which fallback?"** Then settle D11 and D18 if they are still open. Record them, and commit

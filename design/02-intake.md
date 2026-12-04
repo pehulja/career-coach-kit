@@ -30,9 +30,11 @@ Tell him, in about 7 lines:
 | 3 | G8 pay, G9 constraints, G10 goals, G11 missed, G12 learning and involvement | the summary and the checkpoint |
 
 - Each sitting should run about 30 minutes, then stop; offer a break between sittings and suggest a fresh session.
-- After every answer, update `me/profile/intake-progress.json` (`sitting`, `current_group`, `asked`, `skipped`) so a
-  closed window or a usage limit loses nothing. `/intake resume` and `/next` continue from it.
-- At the end of each sitting, write what you have so far into the output files and commit `me/` ("Intake sitting N").
+- **After every answer:** first append it to `me/profile/interview.md` (and any rating to `skills.json`), then update
+  `me/profile/intake-progress.json` (`sitting`, `current_group`, `asked`, `skipped`). A closed window or a usage
+  limit then loses nothing. `/intake resume` and `/next` continue from it.
+- At the end of each sitting, tidy the output files, add the sitting to `sittings_done`, and commit `me/`
+  ("Intake sitting N").
 
 ## CV first
 1. Ask him to put his CV (PDF, DOCX, Markdown or text) and, if he likes, a LinkedIn PDF export into `me/profile/cv/`.
@@ -65,8 +67,11 @@ Open `ref/skill-rubric.md`.
 2. Go through the starter skill list by category (sitting 2) and let him add his own skills. For each skill he has
    touched, ask for a rating and the evidence.
 3. **Check every rating against its evidence, kindly.** "That sounds like a 1: you know it, but haven't used it on a
-   real project. What would make it a 2?" Never inflate a rating; never argue past his second answer. Record his
-   rating with your note when you disagree.
+   real project. What would make it a 2?" Never inflate a rating; never argue past his second answer. If he keeps a
+   rating of 2 or more without checkable evidence, store his rating with `evidenced: false` and your note. Fit
+   calculations then count it as 1 and say so, and a module or an evidence file can confirm it later.
+   Record **specific tools** under their taxonomy name ("Playwright", not "UI automation framework"; see
+   `canonical` in `ref/schemas-me.md`). Ask the years of relevant work (`experience_years`) during G2.
 4. Skills he has never touched get 0 and need no evidence.
 5. Write `me/profile/skills.json` (`source: "intake"`).
 
@@ -95,9 +100,10 @@ In sitting 3 (G12), explain D15 in plain words. Then:
 3. Record the confirmation in `decisions.md` (an entry "Intake confirmed", with the date). Commit `me/`.
 
 ## Done test
-- `skills.json`: every rating ≥ 2 has at least one evidence line.
+- `skills.json`: every rating ≥ 2 has at least one evidence line or is marked `evidenced: false`; `experience_years`
+  is filled.
 - `constraints.json`: has `hours_per_week`.
 - `summary.md`: has every heading, and he confirmed it.
 - `settings.json`: has an `involvement` entry for all seven activities.
-- `intake-progress.json`: shows sitting 3 finished.
+- `intake-progress.json`: `sittings_done` is `[1, 2, 3]`.
 - `phase.done` includes `intake`. Suggest a fresh session for the market phase.

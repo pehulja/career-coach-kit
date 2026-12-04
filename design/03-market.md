@@ -19,8 +19,9 @@ Read with `00-overview.md`. Open the ref files only at the steps that name them:
   - `keywords.py`: the keyword pass
   - `extract.py`: `export`, `load`, `unknown`, `agree`
   - `report.py`: numbers into Markdown tables
-- **Tests:** `pytest` tests per module, run on saved HTML fixtures with no network. Fixtures are a few real pages saved
-  in the first run under `tests/fixtures/`; they hold job postings only, no personal data.
+- **Tests:** `pytest` tests per module, run on saved HTML fixtures with no network. The first network step is a
+  fixture fetch: one list page and one detail page per source, saved under `tests/fixtures/` (job postings only,
+  no personal data). Write the parser tests against them, then build the scrapers.
 - **Dependencies:** add `requests`, `beautifulsoup4` and `lxml` to `pyproject.toml`.
 
 ## Phase briefing
@@ -74,8 +75,11 @@ Facts, selectors and endpoints are in `ref/site-facts.md`; follow them exactly.
 - **Duplicates across sites:** after scraping, mark a Djinni posting as `dup_of` a DOU posting when both have the same
   normalised company and title within 30 days. Reports count each job once.
 - Raw HTML may be saved under `me/market/data/raw/` (git-ignored) for debugging.
-- **Zero results for a category, or fewer than half the count the page heading shows → stop** and follow **When a
-  source breaks**.
+- **Stop conditions:** a DOU category returning fewer than half the count its page heading shows; a Djinni query
+  whose page 1 has 0 items; any source returning 0 postings. On any of these → stop and follow **When a source
+  breaks**.
+- **Duplicate rule:** normalise company and title (lower-case; drop punctuation, seniority words and the words
+  "remote", "вакансія"). Duplicates are **not** extracted and count once in reports.
 
 ## Storage
 SQLite at `me/market/data/vacancies.db`:
@@ -97,45 +101,61 @@ CREATE TABLE snapshots (run_id TEXT, source TEXT, category TEXT, scraped_at TEXT
 ## Keyword pass
 - Seed `me/market/taxonomy.json` from `ref/qa-taxonomy.md`: `{"<canonical>": {"category": "...", "aliases": [...]}}`.
   He may edit it at any time.
-- Match the canonical names and aliases as whole words, case-insensitively, in title and description, including the
-  Ukrainian and Russian aliases. Store hits in `vacancy_skills` with `source = keyword`, `required = NULL`.
+- Match canonical names and aliases case-insensitively in title and description, with token boundaries meaning "not
+  a letter or digit" on either side, so `C#`, `.NET` and `CI/CD` match. Cyrillic aliases match each word as a
+  prefix (stems), so inflected forms match too. Store hits in `vacancy_skills` with `source = keyword`,
+  `required = NULL`.
 - This pass is free (no tokens). It gives "mentioned in X% of postings" for every skill. It cannot tell must from
   nice; the extraction does that.
 
 ## Full extraction
 Full means every posting with a description longer than 50 characters is extracted. No sample, no cap.
 1. **Export:** `uv run python -m kit.market.extract export --batch-size 25` writes
-   `me/market/data/extract/in_NNN.jsonl`. Descriptions are cut at 7,000 characters. Postings already extracted, or
-   already in a batch whose `out_NNN.jsonl` exists, are skipped, so a re-run resumes.
+   `me/market/data/extract/in_NNN.jsonl`. Descriptions are cut at 7,000 characters.
+   - A posting is exported when it has **no `extractions` row**.
+   - Before writing, export deletes every `in_` file whose `out_` is missing or incomplete. Complete means a valid
+     line for every input id; their postings are simply exported again.
+   - New batch numbers continue after the highest existing NNN.
+   So a re-run after any interruption resumes exactly.
 2. **Dispatch:**
    - one `extractor` agent per batch file, 3–5 agents at a time;
    - tell each agent its input and output paths and that it must **not** spawn agents;
-   - after each wave, show him `/usage`. If usage is low, stop and continue another day; nothing is lost.
+   - after each wave, ask him to look at `/usage` (only he can see it) and say whether to continue. If he says stop,
+     continue another day; nothing is lost.
 3. **Load:** `extract load` validates every output line against `ref/extraction-contract.md`:
    - enums are checked;
    - skills are normalised through the taxonomy;
    - unknown skills are kept lower-case.
 
-   Then it stores `extractions` and `vacancy_skills` (`source = llm`). Invalid lines are listed, and their postings
-   go back into the next export.
+   Then it upserts `extractions` and `vacancy_skills` (`source = llm`). Invalid lines are listed and not stored, so
+   their postings have no `extractions` row and go into the next export.
 4. **Unknown skills:** `extract unknown` lists them with counts. With him, add the frequent ones to `taxonomy.json` as
    new canonicals or aliases.
 5. **Quality check, `extract agree`:**
-   - A random 5% of postings (at least 20) are re-extracted by an `extractor` run with `model: sonnet`.
+   - A random 5% of postings (at least 20) are re-extracted by a fresh `extractor` run with the other model (Sonnet
+     if D08 was Haiku; a second Sonnet run if D08 was Sonnet, which measures consistency).
+   - Results go into a table `extractions_check` (same columns), never into `extractions`. The main extraction
+     always stands.
    - Report agreement for archetype, seniority, `ai_practice`, and must-skill overlap (Jaccard).
    - Also report how far the keyword and extraction skill sets overlap.
-   - If archetype agreement is below 80%, review the contract wording with him and re-extract the disagreeing
-     archetypes.
+   - If archetype or `ai_practice` agreement is below 80%, review that field's wording in the contract with him and
+     re-extract the affected postings (delete their `extractions` rows, then export again).
    - Put the agreement numbers in the report.
 
 ## Salaries
 Write `me/market/salaries-YYYY-MM.md`:
-- **From postings:** published USD monthly salaries only (`salary_min`/`salary_max` or `salary_usd_*`), by archetype
-  × seniority, with n, median and range. Groups with n < 30 are shown as "thin" and never compared.
+- **From postings:** published USD monthly salaries only, by archetype × seniority, with n, median and range.
+  - Use `salary_usd_*` from the extraction first, and the scraper's parsed `salary_min/max` only when the extraction
+    has none.
+  - A posting's value is the midpoint of min and max. One-sided ranges ("to $X", "from $X") are counted and
+    listed separately, not put into medians.
+  - Non-USD amounts are noted, not converted.
+  - Groups with n < 30 are shown as "thin" and never compared.
 - **Djinni statistics** (`ref/site-facts.md`): for `qa_manual`, `qa_automation` and `qa`, by experience. Record what
   employers offer and what candidates ask separately, with the period and n.
-- **DOU survey:** QA positions by experience, from the DOU salary page or the latest DOU salary report, with the
-  period and n.
+- **DOU survey:** QA positions by experience, with the period and n. The salary page is rendered by JavaScript:
+  read it in a real browser (he opens it and reads the numbers to you, or use a browser tool if this session has
+  one), or use DOU's latest salary-report article, which is a static page that WebFetch can read.
 - **Read-out:** where postings, offers and asks agree or differ, and what that means for him (his constraints'
   minimum and target pay, if he shared them).
 
@@ -155,9 +175,10 @@ The AI-for-QA group in `ref/qa-taxonomy.md` is a **hypothesis list**, not a reco
   and per archetype, with n.
 - 10–20 verbatim responsibility lines from postings with `ai_practice` ≥ 2, so he sees what employers mean.
 - Change since the previous run, from a refresh onwards.
-- Each AI skill gets an evidence label for the options phase:
-  - **strong:** required in ≥ 10% of a relevant segment with n ≥ 30;
-  - **thin:** mentioned, but n < 30 or < 10%;
+- Each AI skill gets an evidence label for the options phase. A "relevant segment" is an archetype × seniority
+  segment of his candidate roles, and n is the number of postings in that segment:
+  - **strong:** required in ≥ 10% of postings in at least one relevant segment with n ≥ 30;
+  - **thin:** mentioned, but every relevant segment has n < 30 or a share < 10%;
   - **forecast-only:** absent from postings but supported by fact-checked forecasts.
 
 ## Forecasts
@@ -201,7 +222,8 @@ Follow `ref/site-facts.md` → When this breaks.
 3. Answer them from the data, with n. Record "Market reviewed" in `decisions.md`, and commit `me/` and `my-kit`.
 
 ## Done test
-- Every non-duplicate posting with a description has an `extractions` row (`extract export` finds nothing left).
+- Every non-duplicate posting with a description longer than 50 characters has an `extractions` row (`extract
+  export` finds nothing left).
 - `snapshots` has one row per configured category.
 - Every number in the report carries n, and no comparison uses n < 30.
 - The agreement numbers from `extract agree` are in the report.

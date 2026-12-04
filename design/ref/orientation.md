@@ -63,20 +63,25 @@ He only needs one command: **`/next`**. It shows where he is, continues where he
 ## 6. Claude's roles
 - **Tutor:** explains one idea at a time against his own project, and asks him to explain it back.
 - **Pair:** works on the practice tasks with him, in the way he chose.
-- **Examiner:** short oral checks ("vivas") without notes, graded honestly; a module passes at 80% or more.
+- **Examiner:** short checks ("vivas") without notes: typed questions and answers in the chat, graded honestly; a
+  module passes at 80% or more.
 - **Coach:** keeps the rhythm, the lights and the plan honest.
 - **Mentor:** CV, applications, interviews, offers; says plainly when something isn't working.
 
 ## 7. Questions
 Ask: **"Any questions before we start?"** Answer them all. Then continue with setup (`01-setup.md`).
 
+Also tell him once: **a "fresh session"** means typing `/exit` and then `claude` again in this folder. It keeps
+usage low, and nothing is lost, because everything is saved in files. **Claude will ask permission** before running
+commands on his computer; he should read each prompt and allow what he understands.
+
 ## The "where you are" map (shown by every `/next`)
-At most 8 lines, in his language, for example:
+In his language, at most 8 lines (the hook prints a shorter English version at session start), for example:
 ```
 Where you are
   ✓ setup   ✓ intake   ▶ market   · options   · plan   · execution
   Now: market — step 2 of 5: scraping DOU and Djinni (≈20 min, no input needed)
   Expected from you: nothing now; after the report, ~1 h to read it and ask questions
-  Next decision: D08 extraction model (before step 3)
+  Next decision: which model reads the postings (D08), before step 3
   Usage so far this phase: check /usage
 ```

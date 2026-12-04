@@ -19,7 +19,8 @@
 
 ## Starter skill list (editable — he adds, renames or removes)
 Categories match `qa-taxonomy.md`: `manual`, `automation`, `programming`, `api`, `performance`, `security`,
-`mobile`, `cicd_devops`, `data`, `ai_quality`, `process`, `soft`.
+`mobile`, `cicd_devops`, `data`, `ai_quality`, `process`, `soft`, `domain`. Lines that say "name it" are prompts:
+record each specific tool or language as its own skill, under its taxonomy name.
 
 | Category | Skills |
 |---|---|
@@ -34,4 +35,5 @@ Categories match `qa-taxonomy.md`: `manual`, `automation`, `programming`, `api`,
 | data | SQL · Test data management · Data and ETL testing |
 | ai_quality | Using AI coding assistants for testing · Agentic workflows (coding agents writing and maintaining tests) · Testing LLM features (evals, LLM-as-judge) · Prompt-injection and red-team testing · Quality gates for AI-generated code |
 | process | Test strategy ownership · Release decisions · Estimation and quality reporting · Agile/Scrum practice |
-| soft | Mentoring · Stakeholder communication · English for work · Interviewing |
+| soft | Mentoring · Stakeholder communication · Interviewing (English level goes in `constraints.json`, not here) |
+| domain | Domains he knows (fintech, e-commerce, healthcare, igaming, gamedev, …) |

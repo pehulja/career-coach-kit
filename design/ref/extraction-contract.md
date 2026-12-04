@@ -52,6 +52,8 @@ Exactly one JSON object per input line, with the same `id`:
 - **must_skills / nice_skills:** canonical names from the taxonomy the caller passes in (`me/market/taxonomy.json`).
   - Must means required, "must have", or the core stack. Nice means "nice to have", "plus", "bonus".
   - Use the most specific canonical name, mapping tools to it (GitHub Actions → CI/CD; promptfoo → LLM evaluation).
+  - When the text offers alternatives for one requirement ("Selenium or Playwright"), emit one entry joined with `|`:
+    `"Selenium|Playwright"`. Fit treats it as met by either.
   - If an important skill has no canonical, emit a short lower-case name.
   - Do not list spoken languages as skills; English goes in `english`.
   - At most ~15 must and ~10 nice. Only skills stated in, or unambiguously implied by, the text.

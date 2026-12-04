@@ -21,12 +21,14 @@ Tell him, in about 5 lines:
 
 ## /update-kit steps
 1. **Check:**
-   - `git fetch origin`;
+   - commit or stash any uncommitted changes first, asking him (the outer repo and `me/`);
+   - `git fetch origin` (`origin` is the repo he cloned the kit from);
    - read `CHANGELOG.md` from `origin/main` (`git show origin/main:CHANGELOG.md`);
    - compare its top version with `me/settings.json` → `design_version`.
 
    If they are equal, say "up to date" and stop.
-2. **Show** the entries newer than `design_version`, in his language. Each entry's "Kit impact" lines say what his
+2. **Show** the entries newer than `design_version`, plus any entries listed as skipped in `settings.json` →
+   `design_applied` that he wants to reconsider, in his language. Each entry's "Kit impact" lines say what his
    built kit has to change.
 3. **Bring in the design files:**
    - update `main` with `git switch main && git pull --ff-only`;
@@ -36,19 +38,28 @@ Tell him, in about 5 lines:
    files are untouched by the merge, because `main` never contains them.
 4. **Apply each change to the built kit**, one at a time:
    - propose the edit to the skill, agent, script or test the entry names, and show the diff;
-   - on "go", apply it and run `uv run pytest`; on "skip", record why in `decisions.md`.
+   - on "go", apply it and run `uv run pytest`; on "skip", record why in `decisions.md`;
+   - after each change, record it in `settings.json` → `design_applied`
+     (`{"0.2.0": {"applied": ["…"], "skipped": ["…"]}}`), so an interrupted update resumes without
+     re-offering what is done.
 5. **Data changes** (an entry says "Data migration"):
-   - commit `me/` first, which is the backup;
+   - commit `me/` first, which is the backup (if D04 is "none", say that this backup sits on the same disk, and
+     offer to copy `me/` elsewhere first);
    - show what the migration changes, and run it on "go";
-   - verify the result: the scripts still read the files, and the tests pass.
+   - verify the result: the scripts still read the files, and the tests pass. Then bump `data_version`;
+   - if the verification fails, offer to roll back with `git -C me reset --hard <pre-migration commit>`, on his go.
+     Git-ignored files such as `market/data/raw/` are not covered; migrations never touch them.
 6. **Finish:**
    - set `design_version` to the new version;
    - record "Design update to x.y.z" in `decisions.md`, with the changes applied and skipped;
-   - commit `my-kit` ("Update kit to x.y.z") and `me/`.
+   - commit `my-kit` ("Update kit to x.y.z") and `me/`;
+   - tag the built state: `git tag kit-built-x.y.z`. Setup and each phase build also create such a tag, so "files he
+     changed" is always `git diff kit-built-<last> -- .claude kit CLAUDE.md`.
 
 ## Your local changes
-- **Built files** (skills, agents, scripts, `CLAUDE.md`) are his. When an update touches a file he changed, show his
-  version, the update's intent and a proposed merge. He decides: keep his, take the update, or merge.
+- **Built files** (skills, agents, scripts, `CLAUDE.md`) are his. Find his own changes with the diff against the
+  last `kit-built-*` tag. When an update touches a file he changed, show his version, the update's intent and a
+  proposed merge. He decides: keep his, take the update, or merge.
 - **Delivered files on `main`:** if he edited a design file and the merge in step 3 conflicts, show both sides and the
   CHANGELOG reason; he decides. Never force-overwrite.
 - His earlier design changes (`X-<n>` entries in `decisions.md`) are listed before applying, so nothing he chose is
@@ -56,7 +67,7 @@ Tell him, in about 5 lines:
 
 ## Never touched: me/
 - `me/` is his data and a separate git repo. Updates never edit, move or delete anything in it, except:
-  - `settings.json` → `design_version`;
+  - `settings.json` → `design_version`, `design_applied` and `data_version`;
   - a migration he approved in step 5.
 - Never push `me/` anywhere except his own remote (D04).
 

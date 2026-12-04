@@ -13,8 +13,10 @@ at the steps that name them.
   under **Tutor and vivas**.
 - **Working agreement:** adapt `ref/working-agreement.md` to his involvement profile and D17, show it to him, and
   save it as `me/progress/agreement.md` on his go. `CLAUDE.md` points to it.
-- **Hook:** switch the SessionStart hook to `uv run --quiet kit/track/session.py status --brief`, which prints the
-  map plus today's state in ≤ 15 lines.
+- **Hook:** switch the SessionStart hook's args to `["run", "--quiet", "python", "-m", "kit.track.session", "status",
+  "--brief"]`, which prints the map plus today's state in ≤ 15 lines.
+- **Invocation:** below, `session.py <cmd>` and `week.py` are short for `uv run python -m kit.track.session <cmd>`
+  and `uv run python -m kit.track.week`.
 - **Page:** `build.py` gains a "This week" view on the plan page: lights, hours by route, modules due, gate status.
 
 ## Phase briefing
@@ -56,7 +58,16 @@ Tell him, in about 10 lines:
    the first proposal, e.g. "Now: R2.3 · build (you write, I review) · ~60 min — goal: criteria 1–2". Wait for "go".
 
 **Run one activity** (repeat until today's time is used or he stops):
-1. `session.py open --type <activity> --module <id>`. The first time on a module, run `module start <id>`. Then
+1. **Session type from the stage:**
+   - learn → `learn`.
+   - do → by the module's `activity`: `write_code`, `write_tests`, `setup_tools`, `debug` → `build`;
+     `review_code` → `review`; `design` → `design`; `write_docs` → `build`. Career-route modules (CV, interviews,
+     applications) always use `market`.
+   - own → `own`; pass → `viva`.
+   - A week-plan item `search` is a job-search block: type `market`, logged with `--route search`, no module
+     commands.
+
+   Then `session.py open --type <type> --module <id>`. The first time on a module, run `module start <id>`. Then
    `module show <id>`: that is the syllabus. Never load route JSON into the conversation.
 2. Open each step with where we are: module, criteria proven, time against budget, and why it matters for his target.
 3. Follow the activity's protocol. **Who types and how deep always comes from the module's `mode` and his
@@ -81,8 +92,11 @@ Tell him, in about 10 lines:
    - **market (Mentor):** CV with claims discipline (every number must be evidenced), profiles, applications,
      interview prep, mock interviews, negotiation.
    - **viva (Examiner):** only when every criterion is ticked. Spawn `tutor` with the module id, and relay its
-     questions and his answers verbatim.
-     - Pass (≥ 80%): `module done <id> --evidence "<links>" --achievement "<number>"`; then `kr set <path> <value>`
+     questions and his answers verbatim, continuing the same agent with SendMessage for each answer. If continuing
+     an agent isn't available, run the viva yourself under the same protocol. Record the result:
+     `module viva <id> --score <n> --max <m>`.
+     - Pass (≥ 80%): `module done <id> --evidence "<links>" --achievement "<number>"`. It refuses unless every
+       criterion is ticked and the last viva passed; then `kr set <path> <value>`
        if the module feeds a key result; name the rating it unlocks.
      - Fail: back to `own` on the gaps.
 4. Close the activity: `session.py log --route <R> --minutes <n> --module <id> --output "<one concrete output>"
@@ -122,12 +136,24 @@ explanation style), apply it on his go, and record it in mentor notes and, for D
 4. **Two red weeks in a row** on any light → propose deferring the lagging route's stretch modules. If core work
    still slips, propose moving the gate by 4 weeks. **Two green weeks** → propose pulling the next core module
    forward. Edit routes, the gate or capacity only after his go, then lint and rebuild.
-5. Topics: `topic list`. For each open `plan` topic, decide with him: add a module or hours (and say what moves), or
+5. **Gate:** from the month before the projected gate date, score each criterion with its evidence:
+   `gate set G<n> met|open --evidence "<file/commit>"`.
+6. Topics: `topic list`. For each open `plan` topic, decide with him: add a module or hours (and say what moves), or
    park it.
-6. Rebuild the plan page (`kit/plan/build.py`), open or publish it per D03, update `STATE.md`, and commit `me/`.
-7. On the month's last review, also run the **Monthly retro**.
+7. Rebuild the plan page (`session.py dashboard`), open or publish it per D03, update `STATE.md`, and commit `me/`.
+8. On the month's last review, also run the **Monthly retro**.
 
-**Lights** (computed by `week.py`; thresholds can be changed per `00-overview.md` → How to change anything):
+**Lights** (computed by `week.py`; thresholds can be changed per `00-overview.md` → How to change anything).
+Definitions:
+- **The week** is the plan week, `week_start` to `week_start` + 6 days; the daily `status` uses the same week so far.
+- **Hours target:** `hours_per_week` × (planned study days not skipped ÷ planned study days, from D17). A skip on a
+  non-study day changes nothing.
+- **Effective due date** of a module: the last day of its `month` + total plan shift.
+- **Pace:** passed modules ÷ modules whose effective due date ≤ today (core and stretch).
+- **Overdue:** core modules past their effective due date and not passed; stretch modules are listed, not counted.
+- **Funnel:** applications sent this week ÷ `capacity.json` → `applications_per_week`.
+- `week.py --save` **replaces** this week's line in `weekly.jsonl` if one exists, so re-running never fakes a second
+  red week.
 
 | Light | Green | Amber | Red |
 |---|---|---|---|
@@ -173,10 +199,19 @@ Never jump off the plan silently, and never refuse curiosity: route it.
 
 ## Skipped days and plan shift
 - Skip reasons: `time`, `tokens`, `health`, `rest`, `other`.
-- A skip shrinks that week's hours target by the share of his study days skipped.
-- `week.py` suggests a shift in half-weeks: (planned − done hours) ÷ weekly hours, rounded to 0.5.
-- On his go, `shift` records it in `plan-shift.json`. Every module's due month, the module pace light and the
-  projected gate date move with it. `status` shows "plan moved by N weeks; gate now <date>".
+- A skip shrinks that week's hours **target for the light only** (see Lights), so a declared day off never turns
+  the week red.
+- **Shift math:**
+  - At each weekly review, the week's shortfall = max(0, `hours_per_week` − study hours logged that week). This uses
+    the unshrunk target, because missed days do move the plan. Search hours are excluded on both sides.
+  - The shortfall is added to `carry_hours` in `plan-shift.json`.
+  - Suggested shift = `carry_hours` ÷ `hours_per_week`, rounded **down** to 0.5 weeks. The remainder stays in
+    `carry_hours`, so small slips add up instead of vanishing.
+  - On his go, `shift --weeks N --reason R` records it and subtracts N × `hours_per_week` from `carry_hours`.
+- **What moves:** route files are not rewritten. Effective due dates and the projected gate (`gate_planned` + total
+  shift + `gate_moves`) are computed from the shifts. `status` shows "plan moved by N weeks; gate now <date>".
+  Moving the gate by 4 weeks (two-red-weeks rule) is a `gate_moves` entry in `meta.json`, never a shift, so nothing
+  is counted twice.
 - **When usage is scarce:** Claude-free work (read resources via `module show`, write explain-back notes, draft
   applications); short quiz sessions; Sonnet only.
 - **Priority when time is short:** job-search tasks if D11 says so; then core modules on the gate path; stretch last.
@@ -184,14 +219,15 @@ Never jump off the plan silently, and never refuse curiosity: route it.
 ## Job-search tracking
 Only if D11 includes searching.
 - Applications go into `me/career/applications.jsonl` (`ref/tracker-files.md`) through `session.py apply add|update`.
-- `apply funnel` shows sent → replied → screen → interview → offer for the last 4 weeks and overall, with response
-  rates and the top rejection reasons.
+- `apply funnel` shows how far applications got (`stage_reached`: sent → replied → screen → interview → offer) for
+  the last 4 weeks and overall, with response rates and the top `reject_reason` values.
 - **The weekly target** comes from the search key results or `capacity.json` → `search_per_week`. The funnel light
   uses it.
 - **Mentor rules:**
   - every CV or profile claim must be backed by evidence or a passed module;
   - log each application's outcome after 7 days, including "no reply";
-  - after 10 applications with no reply in a segment, review the CV and the targeting with him.
+  - after 10 applications with no reply in a segment (the role's archetype × seniority, stored as `segment`), review
+    the CV and the targeting with him.
 
 ## Monthly retro
 At the month's last weekly review, ~45 min:

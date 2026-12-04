@@ -57,7 +57,8 @@
     "Walk through what happens between the consumer test and the provider verification in Pact.",
     "Which negative tests did you decide not to automate, and why?"
   ],
-  "unlocks": "API automation → 2; Contract testing → 1",
+  "area": "test automation",
+  "unlocks": [{"skill": "API testing", "level": 2}, {"skill": "Contract testing", "level": 1}],
   "okr": "2027-Q1/O2/KR1"
 }
 ```

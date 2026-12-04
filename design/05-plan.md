@@ -9,9 +9,12 @@ Read with `00-overview.md`. Open `ref/plan-schema.md` and `ref/example-module.md
   - `.claude/agents/plan-reviewer.md`: the adversarial review.
 - **Code in `kit/plan/`:**
   - `lint.py`: the rules in `ref/plan-schema.md`; it exits non-zero on errors.
-  - `check_links.py`: checks every resource URL. It flags a URL as broken on 4xx/5xx, and as a **soft-404** on a 200
-    page whose title or heading says "not found" / "404" / "page doesn't exist", or that redirects to the site's home
-    page. It warns on timeouts and retries them once.
+  - `check_links.py`: checks every resource URL.
+    - It flags a URL as broken on 404/410/5xx.
+    - It flags a **soft-404** on a 200 page whose title or heading says "not found" / "404" / "page doesn't
+      exist", or that redirects to the site's home page.
+    - 401/403/429, timeouts and pages that need JavaScript are reported as **unverified**, not broken. Open those
+      by hand or with WebFetch, and list the confirmed ones in `me/plan/data/links-ok.json` with the date.
   - `build.py`: writes `me/plan/generated/*.md` and the page `me/plan/site/index.html`.
 
 ## Phase briefing
@@ -54,6 +57,10 @@ Record each one and set `settings.json` → `hours_per_week`.
   - foundations, if blockers demand it.
 
   Route ids are `R1`…`Rn`.
+- **Concept-depth areas and skipped activities:** an area at `concept` depth gets modules whose practice is an
+  explain-back note, or a review of a worked example in the lab project, and whose achievement is still a number
+  (e.g. "viva 9/10; one-page note"). An activity he set to `skip` gets no modules unless he agreed otherwise in
+  options. Each full module may name its depth `area` (a key of `involvement.depth`).
 - **Modules** are ordered in time. Each takes 1–4 sessions and **6–15 hours**. A module inside the detail window is
   `detail: "full"` and meets every lint rule. Later modules are `detail: "outline"`: id, title, month, hours and why.
 - **Practice is always in the lab project.** Acceptance criteria are checkable by the tutor; the achievement carries
@@ -95,7 +102,8 @@ Record the project in `me/plan/data/meta.json` → `projects` (`ref/plan-schema.
 - One quarter at a time, plus a rough next quarter.
 - Objectives per route; 2–4 key results each. Every key result has a metric, baseline, target, unit, due date, how it
   is measured, and `current`.
-- If D11 includes searching, add job-search key results: applications per week, response rate, interviews.
+- If D11 includes searching, add job-search key results: applications per week, response rate, interviews. Mark them
+  `"fed_by": "search"`: they are fed by the weekly search blocks, not by a module, and the lint knows that.
 - Each key result is fed by at least one module (`okr` field).
 - Score at quarter end, 0.0–1.0 per key result; 0.7 on average is a good quarter.
 
@@ -106,7 +114,7 @@ Record the project in `me/plan/data/meta.json` → `projects` (`ref/plan-schema.
 - In a month with a new job starting, keep core hours at ~70% of the budget or less.
 
 ## Readiness gate
-Write `me/plan/gate.md`:
+Write `me/plan/data/gate.json` (format in `ref/plan-schema.md`); `build.py` renders it into `me/plan/gate.md`:
 - **Criteria:** 4–6, each **evidence, not hours**. Examples:
   - "Lab suite: ≥ 80 UI + API tests green in CI, 0 flaky in 10 runs";
   - "≥ 6 STAR stories scored ≥ 1.5/2 in mock interviews";
@@ -114,7 +122,11 @@ Write `me/plan/gate.md`:
 
   Each criterion names the modules and key results that feed it.
 - **Rule:** the gate is met at ≥ (n − 1) of n criteria.
-- **What it gates** is his D11 choice: the start of the search, the switch to target roles, or another step he named.
+- **What it gates** follows his D11 choice:
+  - after the gate: the start of the search;
+  - mixed: the switch from fallback roles to target roles;
+  - parallel now: applications to the target roles, while fallback applications run from the start. If he names
+    another step, use his.
 - **Dates:** a planned check date from the capacity plan, plus re-checks every 4 weeks.
 - **Rules:**
   - two red weeks in a row → defer stretch modules first, then move the gate by 4 weeks;
@@ -122,7 +134,8 @@ Write `me/plan/gate.md`:
   - never thin a core module to keep a date.
 
 ## Rolling detail window
-- Only the next D13 weeks are fully detailed.
+- Only the next D13 weeks are fully detailed. `meta.json` → `detail_window_end` stores the window's last day.
+  Membership is by `month`: a module is inside the window when its month starts on or before that day.
 - When 2 weeks of the window remain, or at each quarterly re-plan, detail the next window from the outline. Use his
   progress, mentor notes, the latest market refresh and any `plan` topics from the deep-dive protocol. Run lint, the
   link check and a review.
@@ -137,15 +150,17 @@ Write `me/plan/gate.md`:
    He approves the skeleton before any detail is written.
 2. **Route writers:**
    - one `route-writer` agent per route, in sequence or 2–3 in parallel as usage allows;
-   - input: `ref/plan-schema.md`, `ref/example-module.md`, `me/profile/summary.md`, `me/career/decision.md`, the
-     involvement profile, the route's skeleton, and the market report sections relevant to that route;
+   - input: `ref/plan-schema.md`, `ref/example-module.md`, `me/profile/summary.md`, `me/career/decision.md` and
+     `options.md` (blockers, hours, lab-coverable gaps), the involvement profile, the route's skeleton, and the market
+     report sections relevant to that route;
    - each writes `me/plan/data/routes/R<n>.json` with full modules for the window, opening each resource URL before
      using it;
    - agents never spawn agents.
 3. **Links:** `uv run python -m kit.plan.check_links`; fix every broken or soft-404 URL.
 4. **Lint:** `uv run python -m kit.plan.lint` until it reports 0 errors; review the warnings with him.
-5. **Review (D14):** `plan-reviewer`, one for the whole plan or one per route. The reviewer **edits nothing**; you
-   apply the fixes he approves. It checks:
+5. **Review (D14):** `plan-reviewer`, one for the whole plan or one per route. Its inputs: the route files,
+   `okrs.json`, `capacity.json`, `gate.json`, `options.md`, `decision.md`, the involvement profile and the market
+   report. The reviewer **edits nothing**; you apply the fixes he approves. It checks:
    - hours are realistic for him;
    - each resource is real, current and scoped;
    - every criterion is checkable;
@@ -179,9 +194,9 @@ Write `me/plan/gate.md`:
 
 ## Done test
 - `lint` reports 0 errors.
-- `check_links` reports 0 broken and 0 soft-404.
+- `check_links` reports 0 broken and 0 soft-404; every unverified URL is in `links-ok.json` or replaced.
 - The reviewer's findings are each fixed or ruled out with his agreement.
 - `build` produces the page, and it opens.
-- `gate.md` exists with 4–6 evidence criteria.
+- `gate.json` and the rendered `gate.md` exist, with 4–6 evidence criteria.
 - `uv run pytest` passes.
 - The approval is recorded, and `phase.done` includes `plan`.

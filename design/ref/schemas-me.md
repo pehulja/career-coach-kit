@@ -12,6 +12,8 @@ All files are UTF-8. JSON files are pretty-printed with 2-space indentation; scr
   "backup": "none",
   "models": {"default": "sonnet", "extraction": "haiku", "heavy": "sonnet"},
   "plan_tier": "pro",
+  "data_version": "1",
+  "design_applied": {},
   "phase": {"current": "intake", "step": "sitting-2", "done": ["setup"]},
   "hours_per_week": null,
   "involvement": {
@@ -34,6 +36,12 @@ All files are UTF-8. JSON files are pretty-printed with 2-space indentation; scr
 - `involvement.activities.*`: `self` | `pair` | `claude_reviewed` | `skip`. Activities are fixed: `write_code`,
   `write_tests`, `review_code`, `design`, `debug`, `setup_tools`, `write_docs`.
 - `involvement.depth`: free-form area names (his words), each `internals` | `practical` | `concept`.
+- Any value not decided yet is `null` (e.g. `involvement` stays `null` until the intake).
+- `plan_tier`: `pro` | `max5` | `max20` | `team` | `enterprise` | `other`.
+- `hours_per_week`: the weekly **study** hours he decides in the plan (D12). His stated availability lives in
+  `constraints.json` → `hours_per_week` (an object).
+- `design_applied`: per design version, the CHANGELOG changes applied and skipped (`07-update.md`).
+- `data_version`: the version of the `me/` file formats (starts at `"1"`); `/update-kit` migrations bump it.
 - The values above are an example only, never defaults to suggest.
 
 ## `me/decisions.md`
@@ -57,7 +65,7 @@ Everything except `hours_per_week` is optional. He shares what he chooses; never
   "study_days": ["mon", "tue", "thu", "sat"],
   "budget_usd": {"courses_total": 150, "monthly": 20},
   "runway_months": 4,
-  "pay_usd_month": {"last": null, "minimum_acceptable": null, "target": null},
+  "pay": {"currency": "USD", "period": "month", "form": "fop", "last": null, "minimum_acceptable": null, "target": null},
   "location": {"country": "Ukraine", "city": null, "relocation": "no", "work_format": ["remote", "hybrid"]},
   "languages": {"english": "B2", "other": ["Ukrainian", "Russian"]},
   "health": null,
@@ -70,15 +78,21 @@ Everything except `hours_per_week` is optional. He shares what he chooses; never
 ```json
 {
   "updated": "2027-01-05",
+  "experience_years": {"qa": 6, "manual": 6, "automation": 2, "lead": 0},
   "skills": [
-    {"name": "Playwright", "category": "automation", "rating": 2,
+    {"name": "Playwright", "canonical": "Playwright", "category": "automation", "rating": 2, "evidenced": true,
      "evidence": ["2025: built a 60-test UI suite for a booking app; ran in CI daily"],
      "last_used": "2025-11", "note": "TypeScript flavour only", "source": "intake"}
   ]
 }
 ```
-- `rating`: 0–4 on the scale in `skill-rubric.md`. A rating ≥ 2 needs at least one `evidence` line that a tutor could
-  check.
+- `rating`: 0–4 on the scale in `skill-rubric.md`, **his** rating (already lowered for skills unused 3+ years if he
+  agreed). `evidenced`: true when at least one `evidence` line could be checked by a tutor. A rating ≥ 2 with
+  `evidenced: false` is kept as he said it, and fit calculations count it as 1, showing that they did.
+- `canonical`: the matching name in `me/market/taxonomy.json` when one exists (the intake records specific tools,
+  e.g. "Playwright", not "UI automation framework"); otherwise `null`, mapped later in `me/career/skill-map.json`.
+- `experience_years`: years of relevant work by kind (`qa`, `manual`, `automation`, `lead`), from G2; used for
+  seniority fit.
 - `category`: one of the categories in `skill-rubric.md` → starter list.
 - `source`:
   - `intake` (self-rated with evidence);
@@ -88,10 +102,12 @@ Everything except `hours_per_week` is optional. He shares what he chooses; never
 
 ## `me/profile/intake-progress.json`
 ```json
-{"sitting": 2, "cv_read": true, "groups_done": ["identity", "history", "skills-manual"],
- "current_group": "skills-automation", "asked": ["Q4.1", "Q4.2"], "skipped": ["Q3.7"], "updated": "2027-01-06"}
+{"sitting": 2, "sittings_done": [1], "cv_read": true, "groups_done": ["G1", "G2", "G3"],
+ "current_group": "G4", "asked": ["Q4.1", "Q4.2"], "skipped": ["Q3.7"], "updated": "2027-01-06"}
 ```
-Question ids come from `question-bank.md`. `skipped` holds questions he chose not to answer; respect that.
+Question and group ids come from `question-bank.md`. `skipped` holds questions he chose not to answer; respect that.
+A question goes into `asked` only after its answer has been written to `interview.md` (and any rating to
+`skills.json`), so a closed window never loses an answer.
 
 ## `me/profile/summary.md`
 One page, in his document language, with these headings:

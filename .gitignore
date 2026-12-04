@@ -3,6 +3,7 @@ me/
 # kit build artefacts on his machine
 .venv/
 __pycache__/
+.pytest_cache/
 *.db
 data/raw/
 .claude/settings.local.json

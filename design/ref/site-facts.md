@@ -60,9 +60,9 @@ use the last section, **When this breaks**, and update this file in your kit (or
 
   Report both, labelled. Read it with WebFetch or by hand in the browser.
 - **DOU salary statistics** (`https://jobs.dou.ua/salaries/`): DOU's survey, by position and experience, including QA
-  positions. The page is rendered by JavaScript, so a plain HTTP request gets no numbers. Read it in the browser or
-  with WebFetch. Also look for DOU's latest published salary-report article that covers QA, and record its survey
-  period and n.
+  positions. The page is rendered by JavaScript, so a plain HTTP request (and WebFetch) gets no numbers: read it in
+  a real browser, or use DOU's latest published salary-report article covering QA (a static page). Record its
+  survey period and n.
 
 ## International feeds (only if decision D07 is "yes"; verified 2026-12-04)
 - **HN "Who is hiring":** `https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring` lists the
@@ -112,5 +112,5 @@ use the last section, **When this breaks**, and update this file in your kit (or
 | DOU `xhr-load` returns 403 or HTML instead of JSON | CSRF token or headers changed | Re-read the token from a fresh first page; check the headers; slow down |
 | Djinni returns the same postings for every keyword | Filter parameter renamed | Check the URL the site builds when you filter in the browser |
 | 429 or 503 errors | Too fast | Keep 1 request per second; after a 429/503 wait 30 s, then 60 s; resume later |
-| Salary page shows no numbers | JavaScript rendering | Use WebFetch or read it by hand; record the numbers with source, date and n |
+| Salary page shows no numbers | JavaScript rendering | Read it in a real browser, or use the static salary-report article; record the numbers with source, date and n |
 | A source is gone or blocked | Site policy | Manual fallback: he pastes 20–40 posting texts into `me/market/data/manual/` and the same extraction runs on them; the report labels them as a manual sample |

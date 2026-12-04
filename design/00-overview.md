@@ -48,6 +48,8 @@ Open a `design/ref/` file only at the step that names it.
 - **Build just in time.** Each phase builds only its own skills, agents and scripts, so he gets value on day 1: the
   intake needs no code.
 - **Checkpoints are his.** A phase ends only when he answers its checkpoint question; his answer is recorded.
+- **Talk in plain names.** Say a decision by its name ("job-search timing"); the D-code is only for files and goes
+  in parentheses. Vivas and quizzes are typed questions and answers in the chat, not voice.
 
 ## Method defaults
 These are fixed defaults that he can change; each line gives the reason.
@@ -130,12 +132,15 @@ He decides how hands-on and how low-level he wants to be (decision D15), activit
 ## Kit layout
 One folder: his clone of the kit repo.
 ```
-career-coach-kit/                 delivered files (README, START-PROMPT, CHANGELOG, design/) on branch main
+career-coach-kit/                 delivered files (README, START-PROMPT, CHANGELOG, .gitignore, design/) on branch main
   CLAUDE.md                       built in setup
   .claude/skills/<name>/SKILL.md  next, intake, market, options, plan, study, week, update-kit
   .claude/agents/<name>.md        tutor, extractor, route-writer, plan-reviewer
   .claude/settings.json           SessionStart hook (exec form) and a permission allowlist
-  kit/market/ kit/plan/ kit/track/   Python, run with uv
+  kit/                            a Python package (__init__.py in every folder), run as `uv run python -m kit.<pkg>.<module>`
+    paths.py                      me_dir() honours KIT_ME_DIR; today() honours KIT_TODAY — every script uses these
+    market/ plan/ track/          (track/where.py is built in setup)
+  tests/                          pytest tests mirroring kit/ (tests/market, tests/plan, tests/track, tests/fixtures)
   pyproject.toml                  requires-python >= 3.11; requests, beautifulsoup4, lxml (+ pytest for tests)
   me/                             HIS DATA: a separate git repo, ignored by the outer repo
 ```
@@ -145,13 +150,15 @@ career-coach-kit/                 delivered files (README, START-PROMPT, CHANGEL
   - `me/settings.json`, `me/decisions.md`
   - `me/profile/`: `cv/`, `interview.md`, `skills.json`, `constraints.json`, `goals.md`, `summary.md`,
     `intake-progress.json`
-  - `me/market/`: `taxonomy.json`, `data/vacancies.db`, `data/raw/` (git-ignored), `data/extract/`,
+  - `me/market/`: `taxonomy.json`, `config.json`, `data/vacancies.db`, `data/raw/` (git-ignored), `data/extract/`,
+    `data/manual/`,
     `report-YYYY-MM.md`, `salaries-YYYY-MM.md`, `forecasts-YYYY-MM.md`, `factcheck-YYYY-MM.md`
-  - `me/career/`: `options.md`, `decision.md`, `applications.jsonl`
-  - `me/plan/`: `data/routes/R*.json`, `data/okrs.json`, `data/capacity.json`, `data/meta.json`, `gate.md`,
+  - `me/career/`: `options.md`, `decision.md`, `skill-map.json`, `applications.jsonl`
+  - `me/plan/`: `data/routes/R*.json`, `data/okrs.json`, `data/capacity.json`, `data/meta.json`, `data/gate.json`,
+    `data/links-ok.json`, `gate.md` (rendered),
     `generated/*.md`, `site/index.html`
   - `me/progress/`: `STATE.md`, `log.md`, `sessions.jsonl`, `modules.json`, `quiz-queue.json`, `topics.json`,
-    `week-plan.json`, `weekly.jsonl`, `plan-shift.json`, `mentor-notes.md`, `evidence/`
+    `week-plan.json`, `weekly.jsonl`, `plan-shift.json`, `mentor-notes.md`, `agreement.md`, `evidence/`
 - **Phase names** (`settings.json` → `phase.current`, in order): `setup`, `intake`, `market`, `options`, `plan`,
   `execution`.
 - **`settings.json` keys:** see `ref/schemas-me.md`.
@@ -163,7 +170,7 @@ career-coach-kit/                 delivered files (README, START-PROMPT, CHANGEL
 | intake | his CV (optional), his answers | `profile/*`, `involvement` (first pass) | "Is this the truth?" | every skill rating has evidence or is ≤ 1; summary confirmed |
 | market | D06–D09 | `vacancies.db`, `report-*`, `salaries-*`, `forecasts-*`, `factcheck-*` | "Any questions about the market before we look at options?" | every scraped posting has an extraction row; report numbers carry n |
 | options | profile, market report | `options.md`, `decision.md` | "Which target and which fallback?" | D10, D11, D18 recorded |
-| plan | decision, involvement, D12–D16 | `plan/data/*`, `gate.md`, `generated/*`, `site/index.html` | "Do you approve this plan?" | lint 0 errors; links checked; review done; approval recorded |
+| plan | decision, involvement, D12–D16 | `plan/data/*` (incl. `gate.json`), `gate.md`, `generated/*`, `site/index.html` | "Do you approve this plan?" | lint 0 errors; links checked; review done; approval recorded |
 | execution | the approved plan | `progress/*` updated daily and weekly | (each week) "go" on next week's plan | ongoing |
 
 ## Build rules
@@ -173,7 +180,11 @@ career-coach-kit/                 delivered files (README, START-PROMPT, CHANGEL
   `show <id>` style command prints one item.
 - **Cross-platform:**
   - `pathlib` everywhere and no OS-specific paths; UTF-8 for every file read and write.
-  - Run Python as `uv run …`, and in hooks use the exec form (`ref/site-facts.md`).
+  - Every script's entry point calls `sys.stdout.reconfigure(encoding="utf-8")` (and stderr), because Windows
+    consoles default to a legacy code page and non-ASCII output would crash.
+  - Run Python only as `uv run python -m kit.<pkg>.<module>`, and in hooks use the exec form (`ref/site-facts.md`).
+  - Permission rules: add allow rules for the shell his Claude Code actually uses (Bash or PowerShell); check
+    with `/permissions`.
 - **Tests:**
   - `pytest` for every kit script.
   - Tests run against a temporary copy of `me/` through the env var `KIT_ME_DIR`, and fake "today" with `KIT_TODAY`
