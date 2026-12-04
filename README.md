@@ -83,7 +83,7 @@ During setup it creates a small "hook" (a script that shows where you are each t
 scripts that run locally, and a short list of routine commands you allow.
 
 ## Start
-1. Get the kit: `git clone <the link you were given> career-coach-kit`
+1. Get the kit: `git clone https://github.com/pehulja/career-coach-kit.git`
 2. Open it: `cd career-coach-kit`, then `claude`. Log in when asked.
 3. Open `START-PROMPT.md`, copy everything in it, paste it into Claude Code and press Enter.
 
