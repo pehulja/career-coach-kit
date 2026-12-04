@@ -1,0 +1,10 @@
+# his data: a separate nested git repo, never part of this repo
+me/
+# kit build artefacts on his machine
+.venv/
+__pycache__/
+*.db
+data/raw/
+.claude/settings.local.json
+# authoring scratch
+.superpowers/
